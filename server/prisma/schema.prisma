@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionSource {
+  MANUAL
+  WHATSAPP
+  AI
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  password     String?
+  googleId     String?       @unique
+  avatar       String?
+  role         Role          @default(USER)
+  
+  // Usage tracking for SaaS limits
+  aiMessageCount        Int      @default(0)
+  whatsappMessageCount  Int      @default(0)
+  quotaResetDate        DateTime @default(now())
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  chatHistory  ChatHistory[]
+  whatsappSession WhatsAppSession?
+  settings     Settings?
+  subscription Subscription?
+
+  @@map("users")
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  name         String
+  icon         String        @default("📦")
+  color        String        @default("#6B7280")
+  type         TransactionType @default(EXPENSE)
+  isDefault    Boolean       @default(false)
+  userId       String?
+  createdAt    DateTime      @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@map("categories")
+}
+
+model Transaction {
+  id           String            @id @default(cuid())
+  amount       Float
+  description  String
+  type         TransactionType
+  source       TransactionSource @default(MANUAL)
+  date         DateTime          @default(now())
+  categoryId   String
+  userId       String
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  category     Category          @relation(fields: [categoryId], references: [id])
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, categoryId])
+  @@map("transactions")
+}
+
+model Budget {
+  id           String   @id @default(cuid())
+  amount       Float
+  month        Int
+  year         Int
+  categoryId   String
+  userId       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  category     Category @relation(fields: [categoryId], references: [id])
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, month, year])
+  @@map("budgets")
+}
+
+model WhatsAppSession {
+  id           String   @id @default(cuid())
+  phone        String?
+  isActive     Boolean  @default(false)
+  sessionData  Json?
+  userId       String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_sessions")
+}
+
+model ChatHistory {
+  id           String   @id @default(cuid())
+  message      String
+  role         String   // 'user' | 'assistant'
+  userId       String
+  timestamp    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, timestamp])
+  @@map("chat_history")
+}
+
+model Settings {
+  id           String   @id @default(cuid())
+  geminiApiKey String?
+  userId       String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  userId                 String             @unique
+  stripeCustomerId       String?            @unique
+  stripeSubscriptionId   String?            @unique
+  stripePriceId          String?
+  status                 SubscriptionStatus @default(INCOMPLETE)
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}

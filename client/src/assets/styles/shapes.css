@@ -1,0 +1,154 @@
+/* =====================================================
+   DECORATIVE SHAPES — Reusable background elements
+   ===================================================== */
+
+/* Container for shaped backgrounds */
+.bg-shapes {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Dot grid pattern */
+.bg-shapes--dots::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, var(--shape-dot-color) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Diagonal lines */
+.bg-shapes--lines::after {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    background: repeating-linear-gradient(-45deg,
+            transparent,
+            transparent 80px,
+            var(--shape-line-color) 80px,
+            var(--shape-line-color) 81px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Radial glow — top right */
+.bg-glow {
+    position: absolute;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--shape-glow-color) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bg-glow--tr {
+    top: -200px;
+    right: -100px;
+}
+
+.bg-glow--bl {
+    bottom: -200px;
+    left: -100px;
+}
+
+.bg-glow--center {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Floating geometric shapes */
+.bg-shape {
+    position: absolute;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bg-shape--diamond {
+    width: 120px;
+    height: 120px;
+    border: 1px solid var(--shape-line-color);
+    transform: rotate(45deg);
+}
+
+.bg-shape--cross {
+    width: 40px;
+    height: 40px;
+}
+
+.bg-shape--cross::before,
+.bg-shape--cross::after {
+    content: '';
+    position: absolute;
+    background: var(--shape-line-color);
+}
+
+.bg-shape--cross::before {
+    width: 100%;
+    height: 1px;
+    top: 50%;
+}
+
+.bg-shape--cross::after {
+    width: 1px;
+    height: 100%;
+    left: 50%;
+}
+
+/* Corner accents */
+.bg-corner {
+    position: absolute;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bg-corner--tl {
+    top: 0;
+    left: 0;
+    width: 80px;
+    height: 80px;
+    border-top: 1px solid var(--shape-line-color);
+    border-left: 1px solid var(--shape-line-color);
+}
+
+.bg-corner--br {
+    bottom: 0;
+    right: 0;
+    width: 80px;
+    height: 80px;
+    border-bottom: 1px solid var(--shape-line-color);
+    border-right: 1px solid var(--shape-line-color);
+}
+
+/* Animated pulse ring */
+.bg-ring {
+    position: absolute;
+    border: 1px solid var(--shape-line-color);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    animation: ring-pulse 6s ease-in-out infinite;
+}
+
+@keyframes ring-pulse {
+
+    0%,
+    100% {
+        opacity: 0.3;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.6;
+        transform: scale(1.05);
+    }
+}
+
+/* Ensure content stays above shapes */
+.bg-shapes>*:not(.bg-glow):not(.bg-shape):not(.bg-corner):not(.bg-ring) {
+    position: relative;
+    z-index: 1;
+}

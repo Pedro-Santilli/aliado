@@ -1,0 +1,18 @@
+/* =====================================================
+   ALIADO DESIGN SYSTEM — Entry Point
+   Modular CSS Architecture
+   ===================================================== */
+
+@import './tokens.css';
+@import './reset.css';
+@import './layout.css';
+@import './buttons.css';
+@import './cards.css';
+@import './forms.css';
+@import './tables.css';
+@import './badges.css';
+@import './auth.css';
+@import './modals.css';
+@import './utilities.css';
+@import './shapes.css';
+@import './responsive.css';
