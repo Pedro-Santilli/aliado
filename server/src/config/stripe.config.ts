@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 import { env } from './env';
 
 if (!env.STRIPE_SECRET_KEY) {
-    console.warn('⚠️ STRIPE_SECRET_KEY is missing. Stripe integrations will fail.');
+    console.warn('STRIPE_SECRET_KEY is missing. Stripe integrations will fail.');
 }
 
 export const stripe = new Stripe(env.STRIPE_SECRET_KEY || 'sk_test_placeholder', {

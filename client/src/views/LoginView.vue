@@ -11,7 +11,7 @@
         <div v-if="error" class="auth-error">{{ error }}</div>
 
         <button class="btn btn-google btn-block" @click="loginGoogle">
-          🔑 Entrar com Google
+          Entrar com Google
         </button>
 
         <div class="auth-divider">ou</div>

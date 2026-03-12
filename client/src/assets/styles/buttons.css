@@ -17,13 +17,28 @@
     background: var(--brand);
     color: var(--text-inverse);
     border-color: var(--brand);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transform: translateX(-100%);
+    transition: transform var(--speed-slow);
+}
+
+.btn-primary:hover::before {
+    transform: translateX(100%);
 }
 
 .btn-primary:hover {
     background: var(--brand-dim);
     border-color: var(--brand-dim);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-brand);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-brand), 0 0 24px var(--brand-glow-strong);
 }
 
 .btn-primary:active {
@@ -34,24 +49,55 @@
     background: transparent;
     color: var(--text-primary);
     border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-secondary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    transform: translateX(-100%);
+    transition: transform var(--speed-slow);
+}
+
+.btn-secondary:hover::before {
+    transform: translateX(100%);
 }
 
 .btn-secondary:hover {
-    border-color: var(--text-tertiary);
+    border-color: var(--border-hover);
     background: var(--surface-3);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
 }
 
 .btn-danger {
     background: var(--red);
     color: white;
     border-color: var(--red);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-danger::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transform: translateX(-100%);
+    transition: transform var(--speed-slow);
+}
+
+.btn-danger:hover::before {
+    transform: translateX(100%);
 }
 
 .btn-danger:hover {
     background: #e63e4d;
-    transform: translateY(-1px);
-    box-shadow: 0 0 16px var(--red-glow);
+    transform: translateY(-2px);
+    box-shadow: 0 0 24px var(--red-glow), var(--shadow-lg);
 }
 
 .btn-google {
@@ -60,12 +106,28 @@
     border: 1px solid var(--border);
     padding: var(--sp-3) var(--sp-5);
     font-size: 0.875rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-google::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    transform: translateX(-100%);
+    transition: transform var(--speed-slow);
+}
+
+.btn-google:hover::before {
+    transform: translateX(100%);
 }
 
 .btn-google:hover {
     background: var(--surface-4);
     border-color: var(--border-hover);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
 }
 
 .btn-sm {

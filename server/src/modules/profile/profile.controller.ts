@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { authMiddleware, subscriptionMiddleware, AuthRequest } from '../../middleware/auth';
+import { authMiddleware, AuthRequest } from '../../middleware/auth';
 import { asyncHandler } from '../../middleware/asyncHandler';
 import { validate } from '../../middleware/validate';
 import { successResponse } from '../../utils/response';
@@ -10,7 +10,6 @@ import { phoneSchema } from './profile.schema';
 const router = Router();
 
 router.use(authMiddleware);
-router.use(subscriptionMiddleware);
 
 // GET /api/profile/phone
 router.get(

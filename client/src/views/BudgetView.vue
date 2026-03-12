@@ -13,7 +13,7 @@
         <option v-for="m in 12" :key="m" :value="m">{{ monthName(m) }}</option>
       </select>
       <select v-model="selectedYear" class="form-select" @change="loadBudgets">
-        <option v-for="y in [2024, 2025, 2026]" :key="y" :value="y">{{ y }}</option>
+        <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
       </select>
     </div>
 
@@ -21,7 +21,7 @@
 
     <template v-else>
       <div v-if="!budgets.length" class="empty-state">
-        <div class="empty-state-icon">🎯</div>
+        <div class="empty-state-icon">--</div>
         <div class="empty-state-title">Nenhum orçamento definido</div>
         <p style="color: var(--text-tertiary); font-size: 0.8125rem">Crie limites de gastos por categoria</p>
       </div>
@@ -37,7 +37,7 @@
                   <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.6875rem; color: var(--text-tertiary)">LIMITE: R$ {{ formatNumber(b.amount) }}</div>
                 </div>
               </div>
-              <button class="btn btn-sm btn-danger" @click="deleteBudget(b.id)">🗑️</button>
+              <button class="btn btn-sm btn-danger" @click="deleteBudget(b.id)">Excluir</button>
             </div>
 
             <div style="margin-bottom: var(--sp-2)">
@@ -59,7 +59,7 @@
       <div class="modal">
         <div class="modal-header">
           <h3 class="modal-title">Novo Orçamento</h3>
-          <button class="modal-close" @click="closeModal">✕</button>
+          <button class="modal-close" @click="closeModal">X</button>
         </div>
         <form @submit.prevent="saveBudget">
           <div class="modal-body">
@@ -100,6 +100,10 @@ const showModal = ref(false);
 const selectedMonth = ref(new Date().getMonth() + 1);
 const selectedYear = ref(new Date().getFullYear());
 const form = ref({ categoryId: '', amount: 0 });
+const availableYears = computed(() => {
+  const currentYear = new Date().getFullYear();
+  return Array.from({ length: 7 }, (_, idx) => currentYear - 3 + idx);
+});
 
 const expenseCategories = computed(() => categories.value.filter((c) => c.type === 'EXPENSE'));
 

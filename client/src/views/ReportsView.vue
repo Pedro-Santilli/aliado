@@ -9,16 +9,16 @@
 
     <div class="filter-bar">
       <select v-model="reportType" class="form-select" @change="loadReport">
-        <option value="monthly">📅 Relatório Mensal</option>
-        <option value="weekly">📆 Relatório Semanal</option>
-        <option value="comparison">📊 Comparativo</option>
+        <option value="monthly">Relatório Mensal</option>
+        <option value="weekly">Relatório Semanal</option>
+        <option value="comparison">Comparativo</option>
       </select>
       <template v-if="reportType === 'monthly'">
         <select v-model="month" class="form-select" @change="loadReport">
           <option v-for="m in 12" :key="m" :value="m">{{ monthName(m) }}</option>
         </select>
         <select v-model="year" class="form-select" @change="loadReport">
-          <option v-for="y in [2024, 2025, 2026]" :key="y" :value="y">{{ y }}</option>
+          <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
         </select>
       </template>
     </div>
@@ -30,21 +30,21 @@
       <template v-if="reportType === 'monthly' && monthlyData">
         <div class="stat-grid">
           <div class="stat-card">
-            <div class="stat-icon income">💰</div>
+            <div class="stat-icon income">IN</div>
             <div class="stat-info">
               <div class="stat-label">Receitas</div>
               <div class="stat-value positive">R$ {{ formatNumber(monthlyIncome) }}</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon expense">💸</div>
+            <div class="stat-icon expense">EX</div>
             <div class="stat-info">
               <div class="stat-label">Gastos</div>
               <div class="stat-value negative">R$ {{ formatNumber(monthlyExpense) }}</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon balance">📊</div>
+            <div class="stat-icon balance">SL</div>
             <div class="stat-info">
               <div class="stat-label">Saldo</div>
               <div :class="['stat-value', monthlyBalance >= 0 ? 'positive' : 'negative']">R$ {{ formatNumber(monthlyBalance) }}</div>
@@ -75,21 +75,21 @@
       <template v-if="reportType === 'weekly' && weeklyData">
         <div class="stat-grid">
           <div class="stat-card">
-            <div class="stat-icon income">💰</div>
+            <div class="stat-icon income">IN</div>
             <div class="stat-info">
               <div class="stat-label">Receitas da Semana</div>
               <div class="stat-value positive">R$ {{ formatNumber(weeklyData.totalIncome) }}</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon expense">💸</div>
+            <div class="stat-icon expense">EX</div>
             <div class="stat-info">
               <div class="stat-label">Gastos da Semana</div>
               <div class="stat-value negative">R$ {{ formatNumber(weeklyData.totalExpense) }}</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon balance">📊</div>
+            <div class="stat-icon balance">SL</div>
             <div class="stat-info">
               <div class="stat-label">Saldo</div>
               <div :class="['stat-value', weeklyData.balance >= 0 ? 'positive' : 'negative']">R$ {{ formatNumber(weeklyData.balance) }}</div>
@@ -163,6 +163,10 @@ const loading = ref(true);
 const reportType = ref('monthly');
 const month = ref(new Date().getMonth() + 1);
 const year = ref(new Date().getFullYear());
+const availableYears = computed(() => {
+  const currentYear = new Date().getFullYear();
+  return Array.from({ length: 7 }, (_, idx) => currentYear - 3 + idx);
+});
 
 const monthlyData = ref<any>(null);
 const weeklyData = ref<any>(null);

@@ -1,5 +1,6 @@
 import prisma from '../../config/database';
 import { HttpError } from '../../utils/httpError';
+import { toMoneyNumber } from '../../utils/money';
 import { CreateTransactionInput } from './transaction.schema';
 
 export class TransactionService {
@@ -28,20 +29,21 @@ export class TransactionService {
             prisma.transaction.count({ where }),
         ]);
 
-        return { transactions, total, page, totalPages: Math.ceil(total / limit) };
+        return { transactions: transactions.map((transaction) => this.serializeTransaction(transaction)), total, page, totalPages: Math.ceil(total / limit) };
     }
 
     async findById(id: string, userId: string) {
-        return prisma.transaction.findFirst({
+        const transaction = await prisma.transaction.findFirst({
             where: { id, userId },
             include: { category: true },
         });
+        return transaction ? this.serializeTransaction(transaction) : null;
     }
 
     async create(data: CreateTransactionInput, userId: string) {
         await this.assertCategoryOwnership(data.categoryId, userId, data.type);
 
-        return prisma.transaction.create({
+        const transaction = await prisma.transaction.create({
             data: {
                 amount: data.amount,
                 description: data.description,
@@ -53,6 +55,8 @@ export class TransactionService {
             },
             include: { category: true },
         });
+
+        return this.serializeTransaction(transaction);
     }
 
     async update(id: string, data: Partial<CreateTransactionInput>, userId: string) {
@@ -63,7 +67,7 @@ export class TransactionService {
         const nextCategoryId = data.categoryId || transaction.categoryId;
         await this.assertCategoryOwnership(nextCategoryId, userId, nextType);
 
-        return prisma.transaction.update({
+        const updated = await prisma.transaction.update({
             where: { id },
             data: {
                 ...data,
@@ -71,6 +75,8 @@ export class TransactionService {
             },
             include: { category: true },
         });
+
+        return this.serializeTransaction(updated);
     }
 
     async delete(id: string, userId: string) {
@@ -97,6 +103,13 @@ export class TransactionService {
         if (expectedType && category.type !== expectedType) {
             throw new HttpError(400, 'Tipo da transação não corresponde ao tipo da categoria');
         }
+    }
+
+    private serializeTransaction<T extends { amount: any }>(transaction: T): T & { amount: number } {
+        return {
+            ...transaction,
+            amount: toMoneyNumber(transaction.amount),
+        };
     }
 }
 

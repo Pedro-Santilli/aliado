@@ -11,6 +11,10 @@ class WhatsAppService {
     private status: 'disconnected' | 'qr_ready' | 'connecting' | 'connected' = 'disconnected';
     private connectedPhone: string | null = null;
     private connectPromise: Promise<void> | null = null;
+    private reconnectTimer: NodeJS.Timeout | null = null;
+    private maxReconnectAttempts = 5;
+    private reconnectAttempts = 0;
+    private connectionTimeout = 30000; // 30 seconds timeout
 
     getStatus() {
         return {
@@ -36,17 +40,27 @@ class WhatsAppService {
 
         this.status = 'connecting';
         this.client = new Client({
-            authStrategy: new LocalAuth({ dataPath: './whatsapp-sessions' }),
+            authStrategy: new LocalAuth({
+                dataPath: './whatsapp-sessions',
+                clientId: 'aliado-whatsapp-client-1' // Unique client ID for session management
+            }),
             puppeteer: {
                 headless: true,
                 args: ['--no-sandbox', '--disable-setuid-sandbox'],
+                // Connection timeout and retry settings
+                defaultViewport: null,
             },
+            // Connection pooling and timeout settings
+            authTimeoutMs: this.connectionTimeout,
+            qrMaxRetries: 3,
+            takeoverTimeoutMs: 60000, // 60 seconds takeover timeout
+            takeoverOnConflict: true, // Enable takeover on conflict
         });
 
         this.client.on('qr', async (qr) => {
             this.qrCode = await QRCode.toDataURL(qr);
             this.status = 'qr_ready';
-            console.log('📱 WhatsApp QR Code gerado');
+            console.log('WhatsApp QR Code gerado');
         });
 
         this.client.on('ready', () => {
@@ -54,23 +68,46 @@ class WhatsAppService {
             this.qrCode = null;
             const info = this.client?.info;
             this.connectedPhone = info?.wid?.user || null;
-            console.log(`✅ WhatsApp conectado: ${this.connectedPhone}`);
+            this.reconnectAttempts = 0; // Reset reconnect attempts on successful connection
+            console.log(`WhatsApp conectado: ${this.connectedPhone}`);
         });
 
         this.client.on('message', async (msg) => {
             await this.handleMessage(msg);
         });
 
-        this.client.on('disconnected', () => {
+        this.client.on('disconnected', (reason) => {
             this.status = 'disconnected';
             this.connectedPhone = null;
             this.qrCode = null;
-            console.log('📴 WhatsApp desconectado');
+            console.log(`WhatsApp desconectado: ${reason || 'Unknown reason'}`);
+
+            // Auto-reconnect logic with exponential backoff
+            if (this.reconnectAttempts < this.maxReconnectAttempts) {
+                const backoffDelay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
+                console.log(`Tentando reconectar em ${backoffDelay}ms... (tentativa ${this.reconnectAttempts + 1}/${this.maxReconnectAttempts})`);
+                this.reconnectTimer = setTimeout(() => {
+                    this.reconnectAttempts++;
+                    this.connect();
+                }, backoffDelay);
+            } else {
+                console.error('Máximo de tentativas de reconexão atingido');
+            }
         });
 
         this.client.on('auth_failure', () => {
             this.status = 'disconnected';
-            console.error('❌ WhatsApp auth failed');
+            console.error('WhatsApp auth failed');
+            this.reconnectAttempts++;
+        });
+
+        // Add error handling
+        this.client.on('error', (error) => {
+            console.error('WhatsApp client error:', error);
+            if (error.message?.includes('QR') || error.message?.includes('session')) {
+                // Force reconnection on session errors
+                this.status = 'disconnected';
+            }
         });
 
         const initializePromise = this.client
@@ -78,6 +115,7 @@ class WhatsAppService {
             .catch((error) => {
                 this.status = 'disconnected';
                 this.client = null;
+                console.error('WhatsApp initialization error:', error);
                 throw error;
             })
             .finally(() => {
@@ -89,6 +127,12 @@ class WhatsAppService {
     }
 
     async disconnect() {
+        // Clear reconnect timer
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+
         this.connectPromise = null;
         if (this.client) {
             await this.client.destroy();
@@ -121,9 +165,9 @@ class WhatsAppService {
             if (!userId) {
                 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
                 await msg.reply(
-                    `Olá! 👋 Seu número ainda não está vinculado a uma conta Aliado.\n\n` +
+                    `Olá! Seu número ainda não está vinculado a uma conta Aliado.\n\n` +
                     `Acesse ${clientUrl}/register, crie sua conta e vincule seu WhatsApp ` +
-                    `na página de Perfil para começar a usar o assistente financeiro! 🚀`
+                    `na página de Perfil para começar a usar o assistente financeiro!`
                 );
                 return;
             }
@@ -131,7 +175,7 @@ class WhatsAppService {
             // Check SaaS quota before AI processing
             const quotaResult = await checkAndIncrementQuota(userId, 'whatsapp');
             if (!quotaResult.allowed) {
-                await msg.reply(`⚠️ ${quotaResult.message}`);
+                await msg.reply(quotaResult.message || 'Limite de uso atingido.');
                 return;
             }
 
@@ -150,7 +194,7 @@ class WhatsAppService {
                         if (transaction) {
                             await msg.reply(aiResponse.message);
                         } else {
-                            await msg.reply(`${aiResponse.message}\n\n⚠️ Não encontrei a categoria "${aiResponse.data.categoryName}". Verifique suas categorias no painel.`);
+                            await msg.reply(`${aiResponse.message}\n\nNão encontrei a categoria "${aiResponse.data.categoryName}". Verifique suas categorias no painel.`);
                         }
                     }
                     break;
@@ -168,8 +212,8 @@ class WhatsAppService {
                     break;
             }
         } catch (error: any) {
-            console.error('❌ Error handling WhatsApp message:', error.message);
-            await msg.reply('😕 Desculpe, tive um problema ao processar sua mensagem. Tente novamente.');
+            console.error('Error handling WhatsApp message:', error.message);
+            await msg.reply('Desculpe, tive um problema ao processar sua mensagem. Tente novamente.');
         }
     }
 
@@ -179,16 +223,16 @@ class WhatsAppService {
         switch (type) {
             case 'weekly': {
                 const report = await reportService.getWeeklyReport(userId);
-                let text = `📊 *Relatório Semanal*\n\n`;
-                text += `💰 Receitas: R$ ${report.totalIncome.toFixed(2)}\n`;
-                text += `💸 Gastos: R$ ${report.totalExpense.toFixed(2)}\n`;
-                text += `📈 Saldo: R$ ${report.balance.toFixed(2)}\n\n`;
+                let text = `*Relatório Semanal*\n\n`;
+                text += `Receitas: R$ ${report.totalIncome.toFixed(2)}\n`;
+                text += `Gastos: R$ ${report.totalExpense.toFixed(2)}\n`;
+                text += `Saldo: R$ ${report.balance.toFixed(2)}\n\n`;
 
                 if (report.transactions.length > 0) {
-                    text += `📋 *Últimas transações:*\n`;
+                    text += `*Últimas transações:*\n`;
                     report.transactions.slice(0, 10).forEach((t) => {
-                        const icon = t.type === 'EXPENSE' ? '📤' : '📥';
-                        text += `${icon} R$ ${t.amount.toFixed(2)} - ${t.description} (${t.category.name})\n`;
+                        const prefix = t.type === 'EXPENSE' ? '-' : '+';
+                        text += `${prefix} R$ ${t.amount.toFixed(2)} - ${t.description} (${t.category.name})\n`;
                     });
                 }
                 return text;
@@ -199,22 +243,22 @@ class WhatsAppService {
                 const endDate = now.toISOString();
                 const report = await reportService.getCategoryReport(userId, startDate, endDate);
 
-                let text = `📊 *Relatório por Categoria (${now.toLocaleDateString('pt-BR', { month: 'long' })})*\n\n`;
+                let text = `*Relatório por Categoria (${now.toLocaleDateString('pt-BR', { month: 'long' })})*\n\n`;
 
                 const expenses = report.filter((r) => r.type === 'EXPENSE');
                 const incomes = report.filter((r) => r.type === 'INCOME');
 
                 if (expenses.length > 0) {
-                    text += `💸 *Gastos:*\n`;
+                    text += `*Gastos:*\n`;
                     expenses.forEach((r) => {
-                        text += `  ${r.category?.icon || '📦'} ${r.category?.name}: R$ ${r.total.toFixed(2)} (${r.count}x)\n`;
+                        text += `${r.category?.icon || 'GEN'} ${r.category?.name}: R$ ${r.total.toFixed(2)} (${r.count}x)\n`;
                     });
                 }
 
                 if (incomes.length > 0) {
-                    text += `\n💰 *Receitas:*\n`;
+                    text += `\n*Receitas:*\n`;
                     incomes.forEach((r) => {
-                        text += `  ${r.category?.icon || '📦'} ${r.category?.name}: R$ ${r.total.toFixed(2)} (${r.count}x)\n`;
+                        text += `${r.category?.icon || 'GEN'} ${r.category?.name}: R$ ${r.total.toFixed(2)} (${r.count}x)\n`;
                     });
                 }
                 return text;
@@ -223,7 +267,7 @@ class WhatsAppService {
             case 'monthly':
             default: {
                 const report = await reportService.getMonthlyReport(userId, now.getMonth() + 1, now.getFullYear());
-                let text = `📊 *Relatório Mensal - ${now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}*\n\n`;
+                let text = `*Relatório Mensal - ${now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}*\n\n`;
 
                 const income = report.categoryBreakdown
                     .filter((r) => r.type === 'INCOME')
@@ -232,10 +276,10 @@ class WhatsAppService {
                     .filter((r) => r.type === 'EXPENSE')
                     .reduce((sum, r) => sum + r.total, 0);
 
-                text += `💰 Receitas: R$ ${income.toFixed(2)}\n`;
-                text += `💸 Gastos: R$ ${expense.toFixed(2)}\n`;
-                text += `📈 Saldo: R$ ${(income - expense).toFixed(2)}\n`;
-                text += `📝 Total de transações: ${report.transactions.length}\n`;
+                text += `Receitas: R$ ${income.toFixed(2)}\n`;
+                text += `Gastos: R$ ${expense.toFixed(2)}\n`;
+                text += `Saldo: R$ ${(income - expense).toFixed(2)}\n`;
+                text += `Total de transações: ${report.transactions.length}\n`;
                 return text;
             }
         }

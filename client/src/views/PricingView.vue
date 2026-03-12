@@ -9,45 +9,46 @@
       <div class="tier-badge">Acesso Total</div>
       <h2 class="tier-name">Aliado Pro</h2>
       <div class="tier-price">
-        <span class="currency">R$</span>
-        <span class="amount">29</span>
-        <span class="period">/mês</span>
+        <span class="currency">{{ currencyLabel }}</span>
+        <span class="amount">{{ amountMajor }}</span>
+        <span class="period">,{{ amountCents }}/{{ intervalLabel }}</span>
       </div>
       <p class="tier-subtitle">Cancele quando quiser. Sem pegadinhas.</p>
+      <p class="tier-subtitle">Inclui 7 dias de teste grátis ao criar conta.</p>
 
       <ul class="tier-features">
         <li>
-          <span class="check">✓</span>
-          Inteligência Artificial Ilimitada
+          <span class="check">OK</span>
+          500 mensagens de IA por mês
         </li>
         <li>
-          <span class="check">✓</span>
-          Integração com WhatsApp
+          <span class="check">OK</span>
+          500 mensagens via WhatsApp por mês
         </li>
         <li>
-          <span class="check">✓</span>
+          <span class="check">OK</span>
           Relatórios detalhados e gráficos
         </li>
         <li>
-          <span class="check">✓</span>
+          <span class="check">OK</span>
           Gestão de Orçamentos e Metas
         </li>
         <li>
-          <span class="check">✓</span>
+          <span class="check">OK</span>
           Categorização Automática
         </li>
       </ul>
 
       <button
-        @click="subscribe(proPriceId)"
+        @click="subscribe"
         class="btn btn-primary btn-block btn-lg"
-        :disabled="loading"
+        :disabled="loading || configLoading || !billingConfig?.priceId"
       >
-        {{ loading ? 'Processando...' : 'Assinar Agora' }}
+        {{ loading ? 'Processando...' : configLoading ? 'Carregando plano...' : 'Assinar Agora' }}
       </button>
       
       <div class="secure-checkout">
-        <span class="lock-icon">🔒</span> Pagamento 100% seguro via Stripe
+        <span class="lock-icon">SSL</span> Pagamento 100% seguro via Stripe
       </div>
     </div>
     
@@ -62,24 +63,62 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import api from '../services/api';
 
 const loading = ref(false);
+const configLoading = ref(true);
 const error = ref('');
+const billingConfig = ref<{
+  priceId: string;
+  currency: string;
+  interval: string;
+  amountInCents: number;
+  displayAmount: string;
+} | null>(null);
 
-// Replace this with the actual Stripe Price ID for your PRO plan
-// In production, you might fetch this from an API or env var
-const proPriceId = import.meta.env.VITE_STRIPE_PRO_PRICE_ID || 'price_placeholder';
+const currencyLabel = computed(() => billingConfig.value?.currency === 'BRL' ? 'R$' : (billingConfig.value?.currency || 'R$'));
+const amountMajor = computed(() => {
+  const cents = billingConfig.value?.amountInCents || 0;
+  return Math.floor(cents / 100);
+});
+const amountCents = computed(() => {
+  const cents = billingConfig.value?.amountInCents || 0;
+  return String(cents % 100).padStart(2, '0');
+});
+const intervalLabel = computed(() => {
+  const interval = billingConfig.value?.interval || 'mês';
+  return interval === 'month' ? 'mês' : interval;
+});
 
-async function subscribe(priceId: string) {
+async function loadBillingConfig() {
+  configLoading.value = true;
+  try {
+    const { data } = await api.get('/billing/config');
+    billingConfig.value = data.data || null;
+  } catch (e: any) {
+    error.value = e.response?.data?.error || 'Não foi possível carregar a configuração de cobrança.';
+  } finally {
+    configLoading.value = false;
+  }
+}
+
+async function subscribe() {
+  if (!billingConfig.value?.priceId) {
+    error.value = 'Plano indisponível para checkout neste ambiente.';
+    return;
+  }
+
   loading.value = true;
   error.value = '';
   try {
-    const { data } = await api.post('/billing/checkout', { priceId });
-    if (data.url) {
-      window.location.href = data.url; // Redirect to Stripe Checkout
+    const { data } = await api.post('/billing/checkout', { priceId: billingConfig.value.priceId });
+    const checkoutUrl = data.data?.url;
+    if (checkoutUrl) {
+      window.location.href = checkoutUrl;
+      return;
     }
+    error.value = 'Não foi possível iniciar o checkout.';
   } catch (e: any) {
     console.error('Checkout error:', e);
     error.value = e.response?.data?.error || 'Erro ao iniciar o pagamento. Tente novamente.';
@@ -87,6 +126,8 @@ async function subscribe(priceId: string) {
     loading.value = false;
   }
 }
+
+onMounted(loadBillingConfig);
 </script>
 
 <style scoped>

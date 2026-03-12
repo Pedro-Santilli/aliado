@@ -3,8 +3,72 @@ import { stripe } from '../../config/stripe.config';
 import { env } from '../../config/env';
 import prisma from '../../config/database';
 import { AuthRequest } from '../../middleware/auth';
-import { errorResponse } from '../../utils/response';
+import { errorResponse, successResponse } from '../../utils/response';
 import Stripe from 'stripe';
+import crypto from 'crypto';
+import { log } from '../../utils/logger';
+
+const ALLOWED_SUBSCRIPTION_STATUS = new Set([
+    'ACTIVE',
+    'TRIALING',
+    'PAST_DUE',
+    'CANCELED',
+    'UNPAID',
+    'INCOMPLETE',
+    'INCOMPLETE_EXPIRED',
+]);
+
+function getAllowedPriceIds() {
+    return env.STRIPE_ALLOWED_PRICE_IDS
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+}
+
+function getBillingConfig() {
+    const allowedPriceIds = getAllowedPriceIds();
+    const defaultPriceId = allowedPriceIds[0] || null;
+
+    const rawAmount = Number(env.STRIPE_PLAN_AMOUNT_CENTS);
+    const amountInCents = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 2900;
+
+    return {
+        defaultPriceId,
+        amountInCents,
+        currency: (env.STRIPE_PLAN_CURRENCY || 'BRL').toUpperCase(),
+        interval: env.STRIPE_PLAN_INTERVAL || 'month',
+    };
+}
+
+function buildCheckoutIdempotencyKey(userId: string, priceId: string) {
+    const hourBucket = new Date().toISOString().slice(0, 13);
+    const payload = `${userId}:${priceId}:${hourBucket}`;
+    return `checkout_${crypto.createHash('sha256').update(payload).digest('hex').slice(0, 40)}`;
+}
+
+function toSubscriptionStatus(status: string): 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELED' | 'UNPAID' | 'INCOMPLETE' | 'INCOMPLETE_EXPIRED' {
+    const normalized = status.toUpperCase();
+    if (!ALLOWED_SUBSCRIPTION_STATUS.has(normalized)) {
+        return 'INCOMPLETE';
+    }
+    return normalized as 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELED' | 'UNPAID' | 'INCOMPLETE' | 'INCOMPLETE_EXPIRED';
+}
+
+export const getPublicBillingConfig = async (_req: AuthRequest, res: Response) => {
+    const config = getBillingConfig();
+
+    if (!config.defaultPriceId) {
+        return res.status(503).json(errorResponse('Configuração de cobrança indisponível no momento.'));
+    }
+
+    return res.json(successResponse({
+        priceId: config.defaultPriceId,
+        currency: config.currency,
+        interval: config.interval,
+        amountInCents: config.amountInCents,
+        displayAmount: (config.amountInCents / 100).toFixed(2),
+    }));
+};
 
 export const createCheckoutSession = async (req: AuthRequest, res: Response) => {
     try {
@@ -13,9 +77,18 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
             return res.status(401).json(errorResponse('Não autenticado'));
         }
 
-        const { priceId } = req.body;
+        const { priceId } = req.body as { priceId?: string };
         if (!priceId) {
             return res.status(400).json(errorResponse('priceId é obrigatório'));
+        }
+
+        const allowedPriceIds = getAllowedPriceIds();
+        if (allowedPriceIds.length === 0) {
+            return res.status(503).json(errorResponse('Configuração de preços indisponível.'));
+        }
+
+        if (!allowedPriceIds.includes(priceId)) {
+            return res.status(400).json(errorResponse('priceId inválido para este ambiente'));
         }
 
         const user = await prisma.user.findUnique({
@@ -36,14 +109,21 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
                 metadata: { userId: user.id },
             });
             customerId = customer.id;
-
-            await prisma.subscription.create({
-                data: {
-                    userId: user.id,
-                    stripeCustomerId: customerId,
-                },
-            });
         }
+
+        await prisma.subscription.upsert({
+            where: { userId: user.id },
+            update: {
+                stripeCustomerId: customerId,
+                stripePriceId: priceId,
+            },
+            create: {
+                userId: user.id,
+                stripeCustomerId: customerId,
+                stripePriceId: priceId,
+                status: 'INCOMPLETE',
+            },
+        });
 
         const session = await stripe.checkout.sessions.create({
             payment_method_types: ['card'],
@@ -53,12 +133,19 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
             success_url: `${env.CLIENT_URL}/dashboard?session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${env.CLIENT_URL}/pricing`,
             metadata: { userId: user.id },
+            client_reference_id: user.id,
+        }, {
+            idempotencyKey: buildCheckoutIdempotencyKey(user.id, priceId),
         });
 
-        res.json({ url: session.url });
-    } catch (error) {
-        console.error('Error creating checkout session:', error);
-        res.status(500).json(errorResponse('Erro interno do servidor'));
+        return res.json(successResponse({ url: session.url }));
+    } catch (error: unknown) {
+        log.error('Error creating checkout session', error as Error, {
+            endpoint: '/api/billing/checkout',
+            method: 'POST',
+            userId: req.user?.id,
+        });
+        return res.status(500).json(errorResponse('Erro interno do servidor'));
     }
 };
 
@@ -84,10 +171,14 @@ export const createPortalSession = async (req: AuthRequest, res: Response) => {
             return_url: `${env.CLIENT_URL}/dashboard`,
         });
 
-        res.json({ url: session.url });
-    } catch (error) {
-        console.error('Error creating portal session:', error);
-        res.status(500).json(errorResponse('Erro interno do servidor'));
+        return res.json(successResponse({ url: session.url }));
+    } catch (error: unknown) {
+        log.error('Error creating portal session', error as Error, {
+            endpoint: '/api/billing/portal',
+            method: 'POST',
+            userId: req.user?.id,
+        });
+        return res.status(500).json(errorResponse('Erro interno do servidor'));
     }
 };
 
@@ -106,7 +197,10 @@ export const handleWebhook = async (req: AuthRequest, res: Response) => {
         event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Unknown error';
-        console.error(`Webhook signature verification failed: ${message}`);
+        log.error(`Webhook signature verification failed: ${message}`, err as Error, {
+            endpoint: '/api/billing/webhook',
+            method: 'POST',
+        });
         return res.status(400).json(errorResponse(`Webhook Error: ${message}`));
     }
 
@@ -124,14 +218,20 @@ async function handleStripeEvent(event: Stripe.Event, res: Response) {
                 break;
             }
             default:
-                console.log(`Unhandled event type ${event.type}`);
+                log.info(`Unhandled event type ${event.type}`, {
+                    endpoint: '/api/billing/webhook',
+                    method: 'POST',
+                });
         }
     } catch (error) {
-        console.error('Error processing webhook event:', error);
+        log.error('Error processing webhook event', error as Error, {
+            endpoint: '/api/billing/webhook',
+            method: 'POST',
+        });
         return res.status(500).json(errorResponse('Erro interno ao processar webhook'));
     }
 
-    res.json({ received: true });
+    res.json(successResponse({ received: true }));
 }
 
 async function updateSubscriptionData(stripeSubscription: Stripe.Subscription) {
@@ -143,7 +243,10 @@ async function updateSubscriptionData(stripeSubscription: Stripe.Subscription) {
     });
 
     if (!subscription) {
-        console.warn(`No DB subscription found for customer ${customerId}`);
+        log.warn(`No DB subscription found for customer ${customerId}`, {
+            endpoint: '/api/billing/webhook',
+            method: 'POST',
+        });
         return;
     }
 
@@ -151,11 +254,10 @@ async function updateSubscriptionData(stripeSubscription: Stripe.Subscription) {
         where: { stripeCustomerId: customerId },
         data: {
             stripeSubscriptionId: stripeSubscription.id,
-            status: stripeSubscription.status.toUpperCase() as 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELED' | 'UNPAID' | 'INCOMPLETE' | 'INCOMPLETE_EXPIRED',
+            status: toSubscriptionStatus(stripeSubscription.status),
             stripePriceId: priceId,
             currentPeriodEnd: new Date((stripeSubscription as unknown as { current_period_end: number }).current_period_end * 1000),
             cancelAtPeriodEnd: (stripeSubscription as unknown as { cancel_at_period_end: boolean }).cancel_at_period_end,
         },
     });
 }
-

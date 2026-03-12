@@ -3,6 +3,8 @@ import { authMiddleware, AuthRequest, adminMiddleware } from '../../middleware/a
 import prisma from '../../config/database';
 import { successResponse } from '../../utils/response';
 import { asyncHandler } from '../../middleware/asyncHandler';
+import { toMoneyNumber } from '../../utils/money';
+import { whatsappService } from '../whatsapp/whatsapp.service';
 
 const router = Router();
 
@@ -19,26 +21,38 @@ router.get('/settings', asyncHandler(async (req: AuthRequest, res: Response) => 
     }
 
     res.json(successResponse({
-        geminiApiKey: settings.geminiApiKey ? '••••••••' + settings.geminiApiKey.slice(-4) : null,
         hasApiKey: !!settings.geminiApiKey,
+        maskedApiKey: settings.geminiApiKey ? `••••••••${settings.geminiApiKey.slice(-4)}` : null,
     }));
 }));
 
 // PUT /api/admin/settings
 router.put('/settings', asyncHandler(async (req: AuthRequest, res: Response) => {
-    const geminiApiKey =
-        typeof req.body?.geminiApiKey === 'string' && req.body.geminiApiKey.trim().length > 0
-            ? req.body.geminiApiKey.trim()
-            : null;
+    const current = await prisma.settings.findUnique({
+        where: { userId: req.user!.id },
+        select: { geminiApiKey: true },
+    });
+
+    const inputKey = typeof req.body?.geminiApiKey === 'string' ? req.body.geminiApiKey.trim() : '';
+    const clearApiKey = req.body?.clearApiKey === true;
+    const isMaskedInput = inputKey.includes('•');
+
+    let nextApiKey = current?.geminiApiKey || null;
+    if (clearApiKey) {
+        nextApiKey = null;
+    } else if (inputKey.length > 0 && !isMaskedInput) {
+        nextApiKey = inputKey;
+    }
 
     const settings = await prisma.settings.upsert({
         where: { userId: req.user!.id },
-        update: { geminiApiKey },
-        create: { userId: req.user!.id, geminiApiKey },
+        update: { geminiApiKey: nextApiKey },
+        create: { userId: req.user!.id, geminiApiKey: nextApiKey },
     });
 
     res.json(successResponse({
         hasApiKey: !!settings.geminiApiKey,
+        maskedApiKey: settings.geminiApiKey ? `••••••••${settings.geminiApiKey.slice(-4)}` : null,
     }, 'Configurações atualizadas'));
 }));
 
@@ -62,18 +76,28 @@ router.get('/users', asyncHandler(async (_req: AuthRequest, res: Response) => {
 
 // GET /api/admin/stats
 router.get('/stats', asyncHandler(async (_req: AuthRequest, res: Response) => {
-    const [userCount, transactionCount, totalExpense, totalIncome] = await Promise.all([
+    const [totalUsers, totalTransactions, totalCategories, totalExpense, totalIncome, anyGeminiKey] = await Promise.all([
         prisma.user.count(),
         prisma.transaction.count(),
+        prisma.category.count(),
         prisma.transaction.aggregate({ where: { type: 'EXPENSE' }, _sum: { amount: true } }),
         prisma.transaction.aggregate({ where: { type: 'INCOME' }, _sum: { amount: true } }),
+        prisma.settings.findFirst({
+            where: { geminiApiKey: { not: null } },
+            select: { id: true },
+        }),
     ]);
 
+    const whatsappStatus = whatsappService.getStatus().status;
+
     res.json(successResponse({
-        userCount,
-        transactionCount,
-        totalExpense: totalExpense._sum.amount || 0,
-        totalIncome: totalIncome._sum.amount || 0,
+        totalUsers,
+        totalTransactions,
+        totalCategories,
+        whatsappStatus,
+        geminiConfigured: !!anyGeminiKey,
+        totalExpense: toMoneyNumber(totalExpense._sum.amount),
+        totalIncome: toMoneyNumber(totalIncome._sum.amount),
     }));
 }));
 

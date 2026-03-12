@@ -8,7 +8,7 @@
     </div>
 
     <div class="card">
-      <div class="card-header"><h3 class="card-title">📱 WhatsApp</h3></div>
+      <div class="card-header"><h3 class="card-title">WhatsApp</h3></div>
       <div class="card-body">
         <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: var(--sp-4)">
           Vincule seu número de WhatsApp para usar o assistente financeiro direto pelo chat.
@@ -26,12 +26,12 @@
                 :disabled="saving"
               />
               <button type="submit" class="btn btn-primary" :disabled="saving || !phone">
-                {{ saving ? '⏳' : '💾' }} Salvar
+                {{ saving ? 'Salvando...' : 'Salvar' }}
               </button>
             </div>
           </div>
           <p v-if="currentPhone" style="margin-top: var(--sp-2); font-size: 0.8125rem; color: var(--accent)">
-            ✅ Número vinculado: {{ formatPhone(currentPhone) }}
+            Número vinculado: {{ formatPhone(currentPhone) }}
           </p>
         </form>
       </div>

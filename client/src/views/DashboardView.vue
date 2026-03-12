@@ -4,21 +4,21 @@
     <template v-else>
       <div class="stat-grid">
         <div class="stat-card">
-          <div class="stat-icon income">💰</div>
+          <div class="stat-icon income">IN</div>
           <div class="stat-info">
             <div class="stat-label">Receitas do Mês</div>
             <div class="stat-value positive">R$ {{ formatNumber(summary.currentMonth?.income) }}</div>
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon expense">💸</div>
+          <div class="stat-icon expense">EX</div>
           <div class="stat-info">
             <div class="stat-label">Gastos do Mês</div>
             <div class="stat-value negative">R$ {{ formatNumber(summary.currentMonth?.expense) }}</div>
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon balance">📊</div>
+          <div class="stat-icon balance">SL</div>
           <div class="stat-info">
             <div class="stat-label">Saldo</div>
             <div :class="['stat-value', summary.currentMonth?.balance >= 0 ? 'positive' : 'negative']">
@@ -27,7 +27,7 @@
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon count">📝</div>
+          <div class="stat-icon count">QT</div>
           <div class="stat-info">
             <div class="stat-label">Transações</div>
             <div class="stat-value">{{ summary.currentMonth?.transactionCount || 0 }}</div>
@@ -86,7 +86,7 @@
                 </tr>
                 <tr v-if="!summary.recentTransactions?.length">
                   <td colspan="4" class="empty-state">
-                    <div class="empty-state-icon">📭</div>
+                    <div class="empty-state-icon">--</div>
                     <div class="empty-state-title">Nenhuma transação registrada</div>
                   </td>
                 </tr>

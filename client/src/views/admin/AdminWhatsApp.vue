@@ -17,9 +17,9 @@
 
         <div style="display: flex; gap: var(--sp-3)">
           <button v-if="status !== 'connected'" class="btn btn-primary" @click="connect" :disabled="connecting">
-            {{ connecting ? 'Conectando...' : '🔌 Conectar' }}
+            {{ connecting ? 'Conectando...' : 'Conectar' }}
           </button>
-          <button v-else class="btn btn-danger" @click="disconnect">🔌 Desconectar</button>
+          <button v-else class="btn btn-danger" @click="disconnect">Desconectar</button>
         </div>
       </div>
     </div>

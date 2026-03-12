@@ -29,7 +29,7 @@
         </h1>
         <p class="l-hero__desc">
           Controle gastos, defina limites e gere relatórios conversando
-          normalmente por texto ou áudio.<br><span class="l-hero__desc-accent">Sem planilhas chatas.</span>
+          normalmente por texto.<br><span class="l-hero__desc-accent">Sem planilhas chatas.</span>
         </p>
         <div class="l-hero__ctas">
           <router-link to="/register" class="l-hero__btn-primary">
@@ -87,7 +87,7 @@
           <div class="l-feature__number">01</div>
           <div class="l-feature__body">
             <h3 class="l-feature__title">IA Integrada via Gemini</h3>
-            <p class="l-feature__desc">Mande áudio ou texto para o WhatsApp do Aliado e nós categorizamos sua despesa automaticamente com inteligência artificial.</p>
+            <p class="l-feature__desc">Mande mensagens de texto para o WhatsApp do Aliado e nós categorizamos sua despesa automaticamente com inteligência artificial.</p>
           </div>
           <div class="l-feature__indicator"></div>
         </div>

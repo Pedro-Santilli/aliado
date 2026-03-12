@@ -2,26 +2,37 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import api from '../services/api';
 
+interface Subscription {
+    id: string;
+    status: string;
+    stripeCustomerId: string | null;
+    stripeSubscriptionId: string | null;
+    stripePriceId: string | null;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+}
+
 interface User {
     id: string;
     email: string;
     name: string;
     role: string;
     avatar: string | null;
-    subscription?: {
-        status: string;
-        stripeCustomerId?: string;
-        stripeSubscriptionId?: string;
-        currentPeriodEnd?: string;
-    } | null;
+    subscription?: Subscription | null;
+}
+
+interface SessionPayload {
+    user: User;
+    subscription: Subscription | null;
 }
 
 export const useAuthStore = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const token = ref<string | null>(null);
     const loading = ref(false);
+    const initialized = ref(false);
+    let initializePromise: Promise<void> | null = null;
 
-    // Auth is now primarily cookie-based, so check user presence rather than token
     const isAuthenticated = computed(() => !!user.value);
     const isAdmin = computed(() => user.value?.role === 'ADMIN');
     const hasActiveSubscription = computed(() => {
@@ -30,18 +41,24 @@ export const useAuthStore = defineStore('auth', () => {
         return status === 'ACTIVE' || status === 'TRIALING';
     });
 
-    function init() {
-        // Restore user data from localStorage for immediate UI rendering
-        const savedUser = localStorage.getItem('aliado_user');
-        const savedToken = localStorage.getItem('aliado_token');
-        if (savedUser) {
-            try {
-                user.value = JSON.parse(savedUser);
-                token.value = savedToken;
-            } catch {
-                logout();
-            }
+    function applySession(payload: SessionPayload) {
+        user.value = {
+            ...payload.user,
+            subscription: payload.subscription,
+        };
+    }
+
+    async function initialize() {
+        if (initialized.value) return;
+
+        if (!initializePromise) {
+            initializePromise = fetchUser().finally(() => {
+                initialized.value = true;
+                initializePromise = null;
+            });
         }
+
+        await initializePromise;
     }
 
     async function login(email: string, password: string) {
@@ -49,6 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             const { data } = await api.post('/auth/login', { email, password });
             setAuth(data.data);
+            await fetchUser();
         } finally {
             loading.value = false;
         }
@@ -59,6 +77,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             const { data } = await api.post('/auth/register', { name, email, password });
             setAuth(data.data);
+            await fetchUser();
         } finally {
             loading.value = false;
         }
@@ -67,9 +86,6 @@ export const useAuthStore = defineStore('auth', () => {
     function setAuth(authData: { user: User; token: string }) {
         user.value = authData.user;
         token.value = authData.token;
-        // Keep localStorage for backward compatibility (token also comes as httpOnly cookie)
-        localStorage.setItem('aliado_token', authData.token);
-        localStorage.setItem('aliado_user', JSON.stringify(authData.user));
     }
 
     async function loginWithOAuthCode(code: string) {
@@ -77,6 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             const { data } = await api.post('/auth/exchange', { code });
             setAuth(data.data);
+            await fetchUser();
         } finally {
             loading.value = false;
         }
@@ -85,31 +102,28 @@ export const useAuthStore = defineStore('auth', () => {
     async function fetchUser() {
         try {
             const { data } = await api.get('/auth/me');
-            user.value = data.data;
-            localStorage.setItem('aliado_user', JSON.stringify(data.data));
+            applySession(data.data);
         } catch {
-            logout();
+            user.value = null;
+            token.value = null;
         }
     }
 
     async function logout() {
-        // Clear server-side httpOnly cookie
         try { await api.post('/auth/logout'); } catch { /* ignore */ }
         user.value = null;
         token.value = null;
-        localStorage.removeItem('aliado_token');
-        localStorage.removeItem('aliado_user');
     }
-
-    init();
 
     return {
         user,
         token,
         loading,
+        initialized,
         isAuthenticated,
         isAdmin,
         hasActiveSubscription,
+        initialize,
         login,
         register,
         loginWithOAuthCode,
@@ -118,4 +132,3 @@ export const useAuthStore = defineStore('auth', () => {
         setAuth,
     };
 });
-

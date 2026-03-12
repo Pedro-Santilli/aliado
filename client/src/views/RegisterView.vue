@@ -11,7 +11,7 @@
         <div v-if="error" class="auth-error">{{ error }}</div>
 
         <button class="btn btn-google btn-block" @click="loginGoogle">
-          🔑 Cadastrar com Google
+          Cadastrar com Google
         </button>
 
         <div class="auth-divider">ou</div>
@@ -27,7 +27,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Senha</label>
-            <input v-model="password" type="password" class="form-input" placeholder="Mínimo 6 caracteres" required minlength="6" />
+            <input v-model="password" type="password" class="form-input" placeholder="Mínimo 12 caracteres (1 maiúscula, 1 número e 1 especial)" required minlength="12" />
           </div>
           <button type="submit" class="btn btn-primary btn-block btn-lg" :disabled="authStore.loading">
             {{ authStore.loading ? 'Criando...' : '→ Criar Conta' }}

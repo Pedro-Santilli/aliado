@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import prisma from '../../config/database';
 import { env } from '../../config/env';
 import { FINANCIAL_SYSTEM_PROMPT, buildContextPrompt } from './ai.prompts';
+import { toMoneyNumber } from '../../utils/money';
 
 interface AIResponse {
     action: 'create_transaction' | 'get_report' | 'chat';
@@ -49,13 +50,13 @@ export class AIService {
         ]);
 
         const recentStr = recent
-            .map((t) => `${t.type === 'EXPENSE' ? '📤' : '📥'} R$${t.amount} - ${t.description} (${t.category.name})`)
+            .map((t) => `${t.type === 'EXPENSE' ? '-' : '+'} R$${toMoneyNumber(t.amount)} - ${t.description} (${t.category.name})`)
             .join('; ');
 
         const contextPrompt = buildContextPrompt({
             userName: user?.name || 'Usuário',
-            monthlyIncome: incomeAgg._sum.amount || 0,
-            monthlyExpense: expenseAgg._sum.amount || 0,
+            monthlyIncome: toMoneyNumber(incomeAgg._sum.amount),
+            monthlyExpense: toMoneyNumber(expenseAgg._sum.amount),
             recentTransactions: recentStr,
         });
 
@@ -74,7 +75,7 @@ export class AIService {
         const chat = model.startChat({
             history: [
                 { role: 'user', parts: [{ text: FINANCIAL_SYSTEM_PROMPT + contextPrompt }] },
-                { role: 'model', parts: [{ text: 'Entendido! Sou o Aliado, seu assistente financeiro. Como posso ajudar? 💰' }] },
+                { role: 'model', parts: [{ text: 'Entendido! Sou o Aliado, seu assistente financeiro. Como posso ajudar?' }] },
                 ...chatHistory,
             ],
         });
@@ -126,7 +127,7 @@ export class AIService {
 
         if (!category) return null;
 
-        return prisma.transaction.create({
+        const transaction = await prisma.transaction.create({
             data: {
                 amount: data.amount,
                 description: data.description,
@@ -137,6 +138,11 @@ export class AIService {
             },
             include: { category: true },
         });
+
+        return {
+            ...transaction,
+            amount: toMoneyNumber(transaction.amount),
+        };
     }
 }
 

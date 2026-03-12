@@ -26,7 +26,7 @@ CREATE TABLE "users" (
 CREATE TABLE "categories" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "icon" TEXT NOT NULL DEFAULT '📦',
+    "icon" TEXT NOT NULL DEFAULT 'GEN',
     "color" TEXT NOT NULL DEFAULT '#6B7280',
     "type" "TransactionType" NOT NULL DEFAULT 'EXPENSE',
     "isDefault" BOOLEAN NOT NULL DEFAULT false,

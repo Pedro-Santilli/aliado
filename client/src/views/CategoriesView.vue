@@ -12,7 +12,7 @@
 
     <template v-else>
       <div style="margin-bottom: var(--sp-2)">
-        <div class="stat-label" style="padding: 0 0 var(--sp-3) 0">💸 DESPESAS</div>
+        <div class="stat-label" style="padding: 0 0 var(--sp-3) 0">DESPESAS</div>
       </div>
       <div class="category-grid" style="margin-bottom: var(--sp-8)">
         <div v-for="cat in expenses" :key="cat.id" class="category-card">
@@ -22,14 +22,14 @@
             <div class="category-meta">{{ cat.isDefault ? 'PADRÃO' : 'CUSTOM' }}</div>
           </div>
           <div class="category-actions">
-            <button class="btn btn-sm btn-secondary" @click="editCategory(cat)">✏️</button>
-            <button v-if="!cat.isDefault" class="btn btn-sm btn-danger" @click="deleteCategory(cat.id)">🗑️</button>
+            <button class="btn btn-sm btn-secondary" @click="editCategory(cat)">Editar</button>
+            <button v-if="!cat.isDefault" class="btn btn-sm btn-danger" @click="deleteCategory(cat.id)">Excluir</button>
           </div>
         </div>
       </div>
 
       <div style="margin-bottom: var(--sp-2)">
-        <div class="stat-label" style="padding: 0 0 var(--sp-3) 0">💰 RECEITAS</div>
+        <div class="stat-label" style="padding: 0 0 var(--sp-3) 0">RECEITAS</div>
       </div>
       <div class="category-grid">
         <div v-for="cat in incomes" :key="cat.id" class="category-card">
@@ -39,8 +39,8 @@
             <div class="category-meta">{{ cat.isDefault ? 'PADRÃO' : 'CUSTOM' }}</div>
           </div>
           <div class="category-actions">
-            <button class="btn btn-sm btn-secondary" @click="editCategory(cat)">✏️</button>
-            <button v-if="!cat.isDefault" class="btn btn-sm btn-danger" @click="deleteCategory(cat.id)">🗑️</button>
+            <button class="btn btn-sm btn-secondary" @click="editCategory(cat)">Editar</button>
+            <button v-if="!cat.isDefault" class="btn btn-sm btn-danger" @click="deleteCategory(cat.id)">Excluir</button>
           </div>
         </div>
       </div>
@@ -51,7 +51,7 @@
       <div class="modal">
         <div class="modal-header">
           <h3 class="modal-title">{{ editingId ? 'Editar Categoria' : 'Nova Categoria' }}</h3>
-          <button class="modal-close" @click="closeModal">✕</button>
+          <button class="modal-close" @click="closeModal">X</button>
         </div>
         <form @submit.prevent="saveCategory">
           <div class="modal-body">
@@ -61,8 +61,8 @@
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Ícone (emoji)</label>
-                <input v-model="form.icon" class="form-input" placeholder="📦" />
+                <label class="form-label">Ícone (texto)</label>
+                <input v-model="form.icon" class="form-input" placeholder="Ex: CASA" />
               </div>
               <div class="form-group">
                 <label class="form-label">Cor</label>
@@ -98,7 +98,7 @@ const loading = ref(true);
 const categories = ref<any[]>([]);
 const showModal = ref(false);
 const editingId = ref<string | null>(null);
-const form = ref({ name: '', icon: '📦', color: '#00FF87', type: 'EXPENSE' });
+const form = ref({ name: '', icon: '', color: '#00FF87', type: 'EXPENSE' });
 
 const expenses = computed(() => categories.value.filter((c) => c.type === 'EXPENSE'));
 const incomes = computed(() => categories.value.filter((c) => c.type === 'INCOME'));
@@ -118,7 +118,7 @@ function editCategory(cat: any) {
 function closeModal() {
   showModal.value = false;
   editingId.value = null;
-  form.value = { name: '', icon: '📦', color: '#00FF87', type: 'EXPENSE' };
+  form.value = { name: '', icon: '', color: '#00FF87', type: 'EXPENSE' };
 }
 
 async function saveCategory() {

@@ -12,21 +12,21 @@
     <template v-else>
       <div class="stat-grid">
         <div class="stat-card">
-          <div class="stat-icon count">👥</div>
+          <div class="stat-icon count">US</div>
           <div class="stat-info">
             <div class="stat-label">Usuários</div>
             <div class="stat-value">{{ stats.totalUsers || 0 }}</div>
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon income">📝</div>
+          <div class="stat-icon income">TR</div>
           <div class="stat-info">
             <div class="stat-label">Transações</div>
             <div class="stat-value">{{ stats.totalTransactions || 0 }}</div>
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon expense">📂</div>
+          <div class="stat-icon expense">CT</div>
           <div class="stat-info">
             <div class="stat-label">Categorias</div>
             <div class="stat-value">{{ stats.totalCategories || 0 }}</div>

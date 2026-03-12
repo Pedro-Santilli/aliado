@@ -4,7 +4,7 @@ dotenv.config({ path: '../.env' });
 import prisma from '../config/database';
 
 async function seed() {
-    console.log('🌱 Seeding database...');
+    console.log('Seeding database...');
 
     // Create admin user if none exists
     const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
@@ -15,14 +15,14 @@ async function seed() {
 
         if (!seedEmail || !seedPassword) {
             console.log(
-                '⚠️ Admin não criado: defina SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD para criar o primeiro admin.'
+                'Admin não criado: defina SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD para criar o primeiro admin.'
             );
-            console.log('✅ Seed complete');
+            console.log('Seed complete');
             return;
         }
 
         const bcrypt = await import('bcryptjs');
-        const passwordHash = await bcrypt.hash(seedPassword, 12);
+        const passwordHash = await bcrypt.default.hash(seedPassword, 12);
 
         await prisma.user.create({
             data: {
@@ -32,10 +32,10 @@ async function seed() {
                 role: 'ADMIN',
             },
         });
-        console.log(`✅ Admin user created: ${seedEmail}`);
+        console.log(`Admin user created: ${seedEmail}`);
     }
 
-    console.log('✅ Seed complete');
+    console.log('Seed complete');
 }
 
 seed()

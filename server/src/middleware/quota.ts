@@ -13,29 +13,6 @@ const QUOTA_LIMITS: Record<string, Record<QuotaResource, number>> = {
 };
 
 /**
- * Check if the user's quotas need a monthly reset.
- * If quotaResetDate is in a previous month, reset counters to 0.
- */
-async function resetQuotaIfNeeded(userId: string, currentResetDate: Date): Promise<boolean> {
-    const now = new Date();
-    const resetMonth = currentResetDate.getMonth();
-    const resetYear = currentResetDate.getFullYear();
-
-    if (now.getMonth() !== resetMonth || now.getFullYear() !== resetYear) {
-        await prisma.user.update({
-            where: { id: userId },
-            data: {
-                aiMessageCount: 0,
-                whatsappMessageCount: 0,
-                quotaResetDate: now,
-            },
-        });
-        return true;
-    }
-    return false;
-}
-
-/**
  * Check quota for a given resource and increment if allowed.
  * Used both by the middleware (for API routes) and by the WhatsApp service.
  *
@@ -45,50 +22,63 @@ export async function checkAndIncrementQuota(
     userId: string,
     resource: QuotaResource,
 ): Promise<{ allowed: boolean; message?: string }> {
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        include: { subscription: true },
+    return prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({
+            where: { id: userId },
+            include: { subscription: true },
+        });
+
+        if (!user) return { allowed: false, message: 'Usuário não encontrado' };
+
+        // ADMINs bypass quotas
+        if (user.role === 'ADMIN') return { allowed: true };
+
+        const subStatus = user.subscription?.status;
+        if (!subStatus || !(subStatus in QUOTA_LIMITS)) {
+            return { allowed: false, message: 'Assinatura inativa. Regularize para continuar.' };
+        }
+
+        const now = new Date();
+        const shouldResetMonth =
+            now.getMonth() !== user.quotaResetDate.getMonth() ||
+            now.getFullYear() !== user.quotaResetDate.getFullYear();
+
+        if (shouldResetMonth) {
+            await tx.user.updateMany({
+                where: {
+                    id: userId,
+                    quotaResetDate: user.quotaResetDate,
+                },
+                data: {
+                    aiMessageCount: 0,
+                    whatsappMessageCount: 0,
+                    quotaResetDate: now,
+                },
+            });
+        }
+
+        const countField = resource === 'ai' ? 'aiMessageCount' : 'whatsappMessageCount';
+        const limit = QUOTA_LIMITS[subStatus][resource];
+
+        const incrementResult = await tx.user.updateMany({
+            where: {
+                id: userId,
+                [countField]: { lt: limit },
+            } as any,
+            data: {
+                [countField]: { increment: 1 },
+            } as any,
+        });
+
+        if (incrementResult.count === 0) {
+            return {
+                allowed: false,
+                message: `Limite mensal de ${limit} mensagens ${resource === 'ai' ? 'de IA' : 'do WhatsApp'} atingido. Seu plano renova no próximo mês.`,
+            };
+        }
+
+        return { allowed: true };
     });
-
-    if (!user) return { allowed: false, message: 'Usuário não encontrado' };
-
-    // ADMINs bypass quotas
-    if (user.role === 'ADMIN') return { allowed: true };
-
-    const subStatus = user.subscription?.status;
-    if (!subStatus || !(subStatus in QUOTA_LIMITS)) {
-        return { allowed: false, message: 'Assinatura inativa. Regularize para continuar.' };
-    }
-
-    // Reset monthly counters if needed
-    await resetQuotaIfNeeded(user.id, user.quotaResetDate);
-
-    // Re-fetch after potential reset
-    const freshUser = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { aiMessageCount: true, whatsappMessageCount: true },
-    });
-
-    if (!freshUser) return { allowed: false, message: 'Usuário não encontrado' };
-
-    const countField = resource === 'ai' ? 'aiMessageCount' : 'whatsappMessageCount';
-    const currentCount = freshUser[countField];
-    const limit = QUOTA_LIMITS[subStatus][resource];
-
-    if (currentCount >= limit) {
-        return {
-            allowed: false,
-            message: `Limite mensal de ${limit} mensagens ${resource === 'ai' ? 'de IA' : 'do WhatsApp'} atingido. Seu plano renova no próximo mês.`,
-        };
-    }
-
-    // Increment counter
-    await prisma.user.update({
-        where: { id: userId },
-        data: { [countField]: { increment: 1 } },
-    });
-
-    return { allowed: true };
 }
 
 /**

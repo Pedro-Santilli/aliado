@@ -50,13 +50,13 @@
                 </td>
                 <td>
                   <div style="display: flex; gap: 4px">
-                    <button class="btn btn-sm btn-secondary" @click="editTransaction(t)">✏️</button>
-                    <button class="btn btn-sm btn-danger" @click="deleteTransaction(t.id)">🗑️</button>
+                    <button class="btn btn-sm btn-secondary" @click="editTransaction(t)">Editar</button>
+                    <button class="btn btn-sm btn-danger" @click="deleteTransaction(t.id)">Excluir</button>
                   </div>
                 </td>
               </tr>
               <tr v-if="!transactions.length">
-                <td colspan="6" class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-title">Nenhuma transação encontrada</div></td>
+                <td colspan="6" class="empty-state"><div class="empty-state-icon">--</div><div class="empty-state-title">Nenhuma transação encontrada</div></td>
               </tr>
             </tbody>
           </table>
@@ -74,7 +74,7 @@
       <div class="modal">
         <div class="modal-header">
           <h3 class="modal-title">{{ editingId ? 'Editar Transação' : 'Nova Transação' }}</h3>
-          <button class="modal-close" @click="closeModal">✕</button>
+          <button class="modal-close" @click="closeModal">X</button>
         </div>
         <form @submit.prevent="saveTransaction">
           <div class="modal-body">
@@ -139,7 +139,7 @@ const filteredCategories = computed(() => categories.value.filter((c) => c.type 
 
 function formatNumber(n: number) { return (n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); }
 function formatDate(d: string) { return new Date(d).toLocaleDateString('pt-BR'); }
-function sourceLabel(s: string) { return { MANUAL: '✍️ Manual', WHATSAPP: '📱 WhatsApp', AI: '🤖 IA' }[s] || s; }
+function sourceLabel(s: string) { return { MANUAL: 'Manual', WHATSAPP: 'WhatsApp', AI: 'IA' }[s] || s; }
 
 function filterCategoriesByType() { form.value.categoryId = ''; }
 

@@ -16,15 +16,23 @@ const envSchema = z.object({
     SEED_ADMIN_PASSWORD: z.string().default(''),
     STRIPE_SECRET_KEY: z.string().default(''),
     STRIPE_WEBHOOK_SECRET: z.string().default(''),
+    STRIPE_ALLOWED_PRICE_IDS: z.string().default(''),
+    STRIPE_PLAN_CURRENCY: z.string().default('BRL'),
+    STRIPE_PLAN_INTERVAL: z.string().default('month'),
+    STRIPE_PLAN_AMOUNT_CENTS: z.string().default('2900'),
     PORT: z.string().default('3001'),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     CLIENT_URL: z.string().default('http://localhost:5173'),
+    REDIS_HOST: z.string().default('localhost'),
+    REDIS_PORT: z.string().default('6379'),
+    REDIS_PASSWORD: z.string().default(''),
+    REDIS_CACHE_ENABLED: z.string().default('true'),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-    console.error('❌ Invalid environment variables:', parsed.error.flatten().fieldErrors);
+    console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
     process.exit(1);
 }
 

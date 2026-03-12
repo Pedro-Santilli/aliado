@@ -1,16 +1,17 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { afterEach, describe, expect, it } from 'vitest';
 import { clearOAuthCodes, consumeOAuthCode, createOAuthCode } from './oauth-code.store';
 
-test.afterEach(() => {
-    clearOAuthCodes();
-});
+describe('OAuth code store', () => {
+    afterEach(async () => {
+        await clearOAuthCodes();
+    });
 
-test('creates and consumes oauth code only once', () => {
-    const code = createOAuthCode({ userId: 'user-1' });
-    const payload = consumeOAuthCode(code);
-    const secondUse = consumeOAuthCode(code);
+    it('creates and consumes OAuth code only once', async () => {
+        const code = await createOAuthCode({ userId: 'user-1' });
+        const payload = await consumeOAuthCode(code);
+        const secondUse = await consumeOAuthCode(code);
 
-    assert.deepEqual(payload, { userId: 'user-1' });
-    assert.equal(secondUse, null);
+        expect(payload).toEqual({ userId: 'user-1' });
+        expect(secondUse).toBeNull();
+    });
 });

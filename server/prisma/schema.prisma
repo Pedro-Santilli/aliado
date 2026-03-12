@@ -64,7 +64,7 @@ model User {
 model Category {
   id           String        @id @default(cuid())
   name         String
-  icon         String        @default("📦")
+  icon         String        @default("GEN")
   color        String        @default("#6B7280")
   type         TransactionType @default(EXPENSE)
   isDefault    Boolean       @default(false)
@@ -75,12 +75,13 @@ model Category {
   transactions Transaction[]
   budgets      Budget[]
 
+  @@index([userId, type])
   @@map("categories")
 }
 
 model Transaction {
   id           String            @id @default(cuid())
-  amount       Float
+  amount       Decimal           @db.Decimal(14, 2)
   description  String
   type         TransactionType
   source       TransactionSource @default(MANUAL)
@@ -95,12 +96,13 @@ model Transaction {
 
   @@index([userId, date])
   @@index([userId, categoryId])
+  @@index([userId, type, date])
   @@map("transactions")
 }
 
 model Budget {
   id           String   @id @default(cuid())
-  amount       Float
+  amount       Decimal  @db.Decimal(14, 2)
   month        Int
   year         Int
   categoryId   String
@@ -126,6 +128,7 @@ model WhatsAppSession {
 
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, isActive])
   @@map("whatsapp_sessions")
 }
 

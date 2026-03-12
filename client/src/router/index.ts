@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
+import { pinia } from '../stores/pinia';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -96,43 +98,27 @@ const router = createRouter({
 });
 
 // Navigation guard
-router.beforeEach((to, _from, next) => {
-    const token = localStorage.getItem('aliado_token');
-    const userStr = localStorage.getItem('aliado_user');
-    let user: { role?: string } | null = null;
+router.beforeEach(async (to) => {
+    const authStore = useAuthStore(pinia);
+    await authStore.initialize();
 
-    if (userStr) {
-        try {
-            user = JSON.parse(userStr);
-        } catch {
-            localStorage.removeItem('aliado_token');
-            localStorage.removeItem('aliado_user');
-            user = null;
-        }
+    if (to.meta.auth && !authStore.isAuthenticated) {
+        return '/login';
     }
 
-    if (to.meta.auth && !token) {
-        return next('/login');
+    if (to.meta.admin && !authStore.isAdmin) {
+        return '/';
     }
 
-    if (to.meta.requireSubscription && user) {
-        if (user.role !== 'ADMIN') {
-            const subStatus = (user as any).subscription?.status;
-            if (subStatus !== 'ACTIVE' && subStatus !== 'TRIALING') {
-                return next('/pricing');
-            }
-        }
+    if (to.meta.requireSubscription && authStore.isAuthenticated && !authStore.hasActiveSubscription) {
+        return '/pricing';
     }
 
-    if (to.meta.guest && token) {
-        return next('/dashboard');
+    if (to.meta.guest && authStore.isAuthenticated) {
+        return '/dashboard';
     }
 
-    if (to.meta.admin && user?.role !== 'ADMIN') {
-        return next('/');
-    }
-
-    next();
+    return true;
 });
 
 export default router;

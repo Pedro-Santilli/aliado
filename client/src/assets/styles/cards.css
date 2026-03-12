@@ -4,11 +4,27 @@
     border: 1px solid var(--border);
     overflow: hidden;
     transition: all var(--speed-base) var(--ease-out);
+    position: relative;
+}
+
+.card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--brand-glow) 0%, transparent 50%);
+    opacity: 0;
+    transition: opacity var(--speed-base) var(--ease-out);
+    pointer-events: none;
 }
 
 .card:hover {
-    border-color: var(--border-hover);
-    box-shadow: var(--shadow-md);
+    border-color: var(--brand-glow-strong);
+    box-shadow: var(--shadow-lg), 0 0 24px var(--brand-glow);
+    transform: translateY(-2px);
+}
+
+.card:hover::before {
+    opacity: 1;
 }
 
 .card-header {
@@ -66,13 +82,21 @@
 }
 
 .stat-card:hover {
-    border-color: var(--border-hover);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
+    border-color: var(--brand);
+    transform: translateY(-4px) scale(1.01);
+    box-shadow: var(--shadow-xl), 0 0 32px var(--brand-glow);
 }
 
 .stat-card:hover::before {
     opacity: 1;
+}
+
+.stat-card:hover .stat-icon {
+    transform: scale(1.1) rotate(2deg);
+}
+
+.stat-card:hover .stat-value {
+    transform: translateY(-1px);
 }
 
 .stat-card:nth-child(1) {
@@ -111,6 +135,7 @@
     justify-content: center;
     font-size: 1.25rem;
     flex-shrink: 0;
+    transition: transform var(--speed-base) var(--ease-spring);
 }
 
 .stat-icon.income {
@@ -150,6 +175,7 @@
     color: var(--text-primary);
     letter-spacing: -0.03em;
     font-family: 'JetBrains Mono', monospace;
+    transition: transform var(--speed-fast) var(--ease-spring);
 }
 
 .stat-value.positive {
@@ -174,13 +200,34 @@
     display: flex;
     align-items: center;
     gap: var(--sp-4);
-    transition: all var(--speed-fast) var(--ease-out);
+    transition: all var(--speed-fast) var(--ease-spring);
     cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+
+.category-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--brand-glow) 0%, transparent 50%);
+    opacity: 0;
+    transition: opacity var(--speed-fast) var(--ease-out);
+    pointer-events: none;
 }
 
 .category-card:hover {
-    border-color: var(--border-hover);
-    transform: translateX(4px);
+    border-color: var(--brand);
+    transform: translateX(8px) scale(1.01);
+    box-shadow: var(--shadow-md), 0 0 16px var(--brand-glow);
+}
+
+.category-card:hover::before {
+    opacity: 1;
+}
+
+.category-card:hover .category-icon {
+    transform: scale(1.15) rotate(-2deg);
 }
 
 .category-icon {
@@ -191,6 +238,7 @@
     justify-content: center;
     font-size: 1.125rem;
     flex-shrink: 0;
+    transition: transform var(--speed-base) var(--ease-spring);
 }
 
 .category-name {

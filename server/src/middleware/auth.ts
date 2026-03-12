@@ -85,7 +85,7 @@ export async function subscriptionMiddleware(req: AuthRequest, res: Response, ne
     }
 
     try {
-        const sub = await prisma.subscription.findUnique({
+        let sub = await prisma.subscription.findUnique({
             where: { userId: req.user.id },
         });
 
@@ -93,6 +93,21 @@ export async function subscriptionMiddleware(req: AuthRequest, res: Response, ne
         if (req.user.role === 'ADMIN') {
             req.subscription = sub;
             return next();
+        }
+
+        if (sub?.status === 'TRIALING') {
+            const now = new Date();
+            const isTrialExpired = !sub.currentPeriodEnd || sub.currentPeriodEnd < now;
+
+            if (isTrialExpired) {
+                sub = await prisma.subscription.update({
+                    where: { userId: req.user.id },
+                    data: {
+                        status: 'INCOMPLETE',
+                        currentPeriodEnd: now,
+                    },
+                });
+            }
         }
 
         if (!sub || (sub.status !== 'ACTIVE' && sub.status !== 'TRIALING')) {

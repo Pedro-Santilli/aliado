@@ -13,4 +13,22 @@ export default defineConfig({
             },
         },
     },
+    build: {
+        // Split vendor chunks for better caching and performance
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    'vue-vendor': ['vue', 'vue-router', 'pinia'],
+                    'chart-vendor': ['chart.js', 'vue-chartjs'],
+                    'api-vendor': ['axios'],
+                },
+            },
+        },
+        // Optimize chunk size
+        chunkSizeWarningLimit: 500,
+        // Minify for production (esbuild is faster and included in Vite)
+        minify: 'esbuild',
+        // CSS code splitting
+        cssCodeSplit: true,
+    },
 });
